@@ -24,7 +24,11 @@
   const secs = s => s == null ? '—' : s + ' s';
   const years = v => v.y1 ? v.y0 + '–' + v.y1 : v.y0 + '–present';
   const s100 = () => us() ? '0–62 mph' : '0–100 km/h', s200 = () => us() ? '0–124 mph' : '0–200 km/h';
-  const href = (f, v) => '#/' + f.id + (v ? '/' + v.id : '');
+  // Every model has its own address, so shared links get their own preview. Opened from disk, the site uses #/ links instead.
+  const WEB = location.protocol !== 'file:', ROOT = new URL(document.documentElement.dataset.root || './', location.href.split(/[?#]/)[0]).href;
+  const at = path => ROOT + (WEB ? '' : 'index.html#/') + path;
+  const href = (f, v) => at(f.id + '/' + (v ? v.id + '/' : ''));
+  const here = () => (location.hash.startsWith('#/') ? location.hash.slice(2) : WEB ? location.pathname.slice(new URL(ROOT).pathname.length).replace('index.html', '') : '').split('/').filter(Boolean);
 
   // If a sized photo fails, fall back to the original file, then to a plain message.
   function fallback(img, p) {
@@ -100,7 +104,7 @@
     const have = new Set(v.photos.map(p => p.v)), miss = ['S', 'R', 'I'].filter(k => !have.has(k)).map(k => VIEW[k].toLowerCase());
     const count = {}; const names = v.photos.map(p => { const l = label(p); count[l] = (count[l] || 0) + 1; return count[l] > 1 ? l + ' ' + count[l] : l; });
     app.innerHTML = `
-      <p class="crumb"><a href="#/">Models</a> / ${esc(f.lane)}</p>
+      <p class="crumb"><a href="${at('')}">Models</a> / ${esc(f.lane)}</p>
       <div class="fam"><h1>${esc(f.name)}</h1><p>${esc(f.intro)}</p></div>
       <div class="tabs" role="tablist" aria-label="${esc(f.name)} variants">${f.v.map(x => `<button type="button" role="tab" id="t-${x.id}" aria-controls="panel" aria-selected="${x === v}" tabindex="${x === v ? 0 : -1}" data-v="${x.id}">${esc(x.name)}</button>`).join('')}</div>
       <section class="panel" id="panel" role="tabpanel" aria-labelledby="t-${v.id}">
@@ -146,7 +150,7 @@
     lb.onkeydown = e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); };
 
     const tabs = [...app.querySelectorAll('[role=tab]')];
-    const go = (id) => { const y = scrollY; keep = { y, id }; location.hash = '#/' + f.id + '/' + id; };
+    const go = (id) => { const y = scrollY; keep = { y, id }; visit(href(f, { id })); };
     tabs.forEach((b, n) => {
       b.onclick = () => go(b.dataset.v);
       b.onkeydown = e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); go(tabs[(n + d + tabs.length) % tabs.length].dataset.v); } };
@@ -165,10 +169,20 @@
     app.querySelectorAll('th button').forEach(b => b.onclick = () => { const k = b.dataset.k; if (state.tkey === k) state.tdir *= -1; else { state.tkey = k; state.tdir = 1; } const l = app.querySelector('.scroll').scrollLeft; table(); app.querySelector('.scroll').scrollLeft = l; app.querySelector(`[data-k=${k}]`).focus(); });
   }
 
+  // Keeps the preview tags in step with the page, for browsers that read them when sharing.
+  function tags(s) {
+    const set = (k, v) => { const m = document.querySelector(`meta[property="${k}"],meta[name="${k}"]`); if (m) m.content = v; };
+    set('description', s.text); set('og:url', window.SITE + s.path); set('og:title', s.title); set('og:description', s.text); set('og:image', s.image); set('og:image:alt', s.alt);
+  }
+
+  let shown = null;
   function route() {
-    const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
+    const [a, b] = here();
     const lb = document.getElementById('lightbox'); if (lb.open) lb.close();
-    const f = DB.find(x => x.id === a);
+    const f = DB.find(x => x.id === a), s = window.share(f, f && f.v.find(x => x.id === b), a === 'table');
+    if (WEB && location.hash.startsWith('#/')) history.replaceState(null, '', at(s.path)); // links shared before models had addresses
+    shown = here().join('/');
+    tags(s);
     if (f) detail(f, f.v.find(x => x.id === b) || f.v[0]); else if (a === 'table') table(); else home();
     document.querySelectorAll('[data-nav]').forEach(n => { const on = n.dataset.nav === (a === 'table' ? a : 'home'); n.classList.toggle('on', on); on ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'); });
     if (keep && f) { scrollTo(0, keep.y); const t = document.getElementById('t-' + keep.id); if (t) t.focus({ preventScroll: true }); } else scrollTo(0, 0);
@@ -178,6 +192,19 @@
   const setU = u => { unit = u; ub.forEach(b => b.setAttribute('aria-pressed', b.dataset.unit === u)); try { localStorage.setItem('unit', u); } catch (e) { /* ignore */ } };
   ub.forEach(b => b.onclick = () => { setU(b.dataset.unit); const y = scrollY; route(); scrollTo(0, y); });
   setU(unit);
-  addEventListener('hashchange', route);
+  function visit(url) {
+    if (!WEB) { location.href = url; return; }
+    if (url !== location.href) history.pushState(null, '', url);
+    route();
+  }
+  const moved = () => { if (here().join('/') !== shown) route(); };
+  addEventListener('hashchange', moved);
+  addEventListener('popstate', moved);
+  document.querySelectorAll('.top a').forEach(a => { const p = a.getAttribute('href').slice(2); a.href = at(p && p + '/'); });
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a');
+    if (!WEB || !a || a.target || a.getAttribute('href')[0] === '#' || !a.href.startsWith(ROOT) || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); visit(a.href);
+  });
   route();
 })();
