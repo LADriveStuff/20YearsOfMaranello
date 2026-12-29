@@ -165,23 +165,12 @@
     app.querySelectorAll('th button').forEach(b => b.onclick = () => { const k = b.dataset.k; if (state.tkey === k) state.tdir *= -1; else { state.tkey = k; state.tdir = 1; } const l = app.querySelector('.scroll').scrollLeft; table(); app.querySelector('.scroll').scrollLeft = l; app.querySelector(`[data-k=${k}]`).focus(); });
   }
 
-  function about() {
-    document.title = 'Sources | Twenty Years of Maranello';
-    app.innerHTML = `<section class="about"><h1>Sources and method</h1>
-      <h2>What is included</h2><p>Every series-production Ferrari road car on sale between 2006 and December 2026, plus limited specials, Icona cars, few-offs of six or more, and the main track-only client cars. The F430 and 612 Scaglietti launched in 2004 but were still in production. One-offs and pure race cars are listed by name only where relevant.</p>
-      <h2>Specs</h2><p>Figures come from ferrari.com model pages and press releases first. Wikipedia and press reports fill gaps, mainly for few-offs and older weights. These are manufacturer claims, not independent tests. A dash means I could not confirm the number. One cv equals about 0.986 hp.</p>
-      <h2>Enthusiast response</h2><p>Short summaries in my own words of road tests, owner forums and awards. Links are on each model page. Views vary, and the less-covered variants rely more on general reputation than on a single source.</p>
-      <h2>Popularity today</h2><p>Three signals. The market benchmark is CLASSIC.COM’s estimate for the US, read in late December 2026; it is not a valuation of any one car. Search interest is English Wikipedia page views from December 2025 to November 2026, counted per model family (the Luce page has only ten months of data). The status label is an editorial judgement:</p>
-      <ul><li><b>Icon</b>: a settled favourite or collectible</li><li><b>Rising</b>: interest or values clearly growing</li><li><b>Steady</b>: stable demand</li><li><b>Bargain</b>: good value next to similar Ferraris</li><li><b>Polarising</b>: opinion or values split</li><li><b>Ultra-rare</b>: too few to have a normal market</li><li><b>New</b>: too recent to judge</li></ul>
-      <h2>Price graphs</h2><p>Each graph starts with the US launch price before options. Later dots are the median Bring a Trailer sale price for that calendar year, from a sample of about 900 sales read on 28 December 2026. Manual-gearbox F430, 599 and 612 cars are left out because they sell for much more. For rare cars I used CLASSIC.COM, duPont Registry averages or single auction results. Launch prices marked approximate are from general knowledge, not a source I checked. Mileage, options and condition vary a lot, so read the direction rather than the exact figure. Nothing is adjusted for inflation.</p><h2>Photos</h2><p>Most are from Wikimedia Commons under the licence shown beside each one. Ferrari’s own images are displayed directly from ferrari.com, remain Ferrari’s copyright and are for personal viewing. This site is a personal, non-commercial project made for learning.</p></section>`;
-  }
-
   function route() {
     const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
     const lb = document.getElementById('lightbox'); if (lb.open) lb.close();
     const f = DB.find(x => x.id === a);
-    if (f) detail(f, f.v.find(x => x.id === b) || f.v[0]); else if (a === 'table') table(); else if (a === 'about') about(); else home();
-    document.querySelectorAll('[data-nav]').forEach(n => { const on = n.dataset.nav === (a === 'table' || a === 'about' ? a : 'home'); n.classList.toggle('on', on); on ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'); });
+    if (f) detail(f, f.v.find(x => x.id === b) || f.v[0]); else if (a === 'table') table(); else home();
+    document.querySelectorAll('[data-nav]').forEach(n => { const on = n.dataset.nav === (a === 'table' ? a : 'home'); n.classList.toggle('on', on); on ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'); });
     if (keep && f) { scrollTo(0, keep.y); const t = document.getElementById('t-' + keep.id); if (t) t.focus({ preventScroll: true }); } else scrollTo(0, 0);
     keep = null;
   }
